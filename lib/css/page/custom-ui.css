@@ -1,0 +1,569 @@
+/*
+ * The share box (ui/share-box.js): the address of the page being read, and three ways to pass
+ * it on. It sits over the book, in the reader's own surface.
+ */
+.share-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.share-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 90%;
+  max-width: 300px;
+  padding: 24px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 16px;
+  box-shadow: var(--shadow-primary);
+}
+
+.share-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.share-title {
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.share-close {
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.share-close:hover { color: var(--text-error); }
+
+.share-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.share-action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--bg-accent);
+  border: 1px solid var(--border-accent);
+  color: var(--text-primary);
+  font-size: 20px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.3s ease, box-shadow 0.3s ease;
+}
+.share-action:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.share-url {
+  box-sizing: border-box;
+  width: 100%;
+  height: 60px;
+  padding: 12px;
+  resize: none;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Navigator panes (Pages / Outline / Search).
+ *
+ * All three are the application's own (`features/navigator/panes.js` and
+ * `features/search/search-panel.js`); the engine builds no interface. They live in
+ * `#navigatorBody`, and every rule here is scoped to that host so a pane can never
+ * be styled anywhere else by accident.
+ * ------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------- Pages tab */
+
+/*
+ * One tile is a picture of a page with its number under it. The picture is
+ * `--tile-h` tall and three quarters as wide; the number sits in a strip of
+ * `--tile-cap` below it, and `--tile-gap` separates one row from the next.
+ * `--nav-page-cols` is set by the pane itself: one column per 200 pixels.
+ */
+#navigatorBody .nav-pages {
+  --tile-h: 190px;
+  --tile-cap: 26px;
+  --tile-gap: 16px;
+}
+
+#navigatorBody .nav-pages-list {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(var(--nav-page-cols, 1), 1fr);
+  justify-items: center;
+  align-content: start;
+  row-gap: var(--tile-gap);
+  padding: 0 0 calc(24px + env(safe-area-inset-bottom)) 0;
+  background: transparent;
+  /* Page one comes first on the left in either interface: this is a numbered sequence, not prose */
+  direction: ltr;
+}
+
+#navigatorBody .nav-page {
+  position: relative;
+  width: calc(var(--tile-h) * 0.75);
+  height: calc(var(--tile-h) + var(--tile-cap));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#navigatorBody .nav-page:focus-visible { outline: none; }
+
+/* The ring frames the page alone, so the number underneath sits outside it */
+#navigatorBody .nav-page-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--tile-h);
+  overflow: hidden;
+  border-radius: 4px;
+  background-color: var(--bg-tertiary);
+}
+#navigatorBody .nav-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* The ring is its own layer: an inset shadow would sit under the picture, not around it */
+#navigatorBody .nav-page-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--border-secondary);
+  transition: box-shadow 150ms ease;
+  pointer-events: none;
+}
+
+#navigatorBody .nav-page:hover .nav-page-img::after,
+#navigatorBody .nav-page:focus-visible .nav-page-img::after {
+  box-shadow: inset 0 0 0 1px var(--text-accent);
+}
+#navigatorBody .nav-page.is-current .nav-page-img::after {
+  box-shadow: inset 0 0 0 2px var(--text-accent);
+}
+
+/* The page number sits under its tile, in the caption strip */
+#navigatorBody .nav-page-num {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--tile-cap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+#navigatorBody .nav-page.is-current .nav-page-num {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------- Outline tab */
+
+#navigatorBody .nav-outline { color: var(--text-primary); }
+#navigatorBody .nav-outline-list {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px calc(24px + env(safe-area-inset-bottom)) 12px;
+  background: transparent;
+}
+
+#navigatorBody .nav-outline-item {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  background: transparent;
+}
+
+#navigatorBody .nav-outline-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 10px 9px 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#navigatorBody .nav-outline-link:hover,
+#navigatorBody .nav-outline-link:focus-visible {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  box-shadow: none;
+  outline: none;
+}
+#navigatorBody .nav-outline-link:active { color: var(--text-accent); }
+/* An entry whose destination could not be resolved is a heading, and turns nothing */
+#navigatorBody .nav-outline-link.is-heading { cursor: default; color: var(--text-secondary); }
+#navigatorBody .nav-outline-link.is-heading:hover { background: transparent; }
+
+/* Nested levels: one hairline guide per depth, indent from it */
+#navigatorBody .nav-outline-kids {
+  margin: 0 0 0 17px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-secondary);
+}
+#navigatorBody .nav-outline-kids[hidden] { display: none; }
+
+/* Chevron: a 34x44 hit area in the gutter the links leave free */
+#navigatorBody .nav-outline-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 150ms ease;
+  z-index: 1;
+}
+#navigatorBody .nav-outline-toggle:hover { background: transparent; color: var(--text-accent); }
+#navigatorBody .nav-outline-toggle::before {
+  content: "\f054";                      /* Font Awesome chevron-right */
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  font-size: 11px;
+  color: inherit;
+  transition: transform 150ms ease;
+}
+#navigatorBody .nav-outline-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+
+/* -------------------------------------------------------------- Search tab */
+
+#navigatorBody .nav-search-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+#navigatorBody .nav-search-form {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 14px 14px 10px 14px;
+}
+
+/* Search glyph inside the field (Font Awesome is this product's icon system) */
+#navigatorBody .nav-search-form::before {
+  content: "\f002";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  position: absolute;
+  left: 27px;
+  top: 36px; /* form padding-top (14) + half the 44px field */
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+#navigatorBody .nav-search-input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  color: var(--text-primary);
+  padding: 0 12px 0 38px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 150ms ease;
+}
+#navigatorBody .nav-search-input::placeholder { color: var(--text-secondary); opacity: 0.85; }
+#navigatorBody .nav-search-input:focus { border-color: var(--text-accent); box-shadow: none; }
+#navigatorBody .nav-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  background: var(--text-secondary);
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 2a8 8 0 100 16 8 8 0 000-16zm3.2 11.2a.8.8 0 01-1.13 0L10 11.13l-2.07 2.07a.8.8 0 11-1.13-1.13L8.87 10 6.8 7.93A.8.8 0 117.93 6.8L10 8.87l2.07-2.07a.8.8 0 111.13 1.13L11.13 10l2.07 2.07a.8.8 0 010 1.13z'/></svg>") center / contain no-repeat;
+}
+
+/* The one-line answer: how many, on how many pages */
+#navigatorBody .nav-search-status {
+  flex: 0 0 auto;
+  min-height: 18px;
+  padding: 0 16px 10px 16px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+}
+
+#navigatorBody .nav-search-results {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 14px calc(24px + env(safe-area-inset-bottom)) 14px;
+}
+
+/* Nothing typed yet: say what this field does */
+#navigatorBody .nav-search-wrapper:has(.nav-search-input:placeholder-shown) .nav-search-results:empty::before {
+  content: "Type at least two characters. Matches are listed by page, with the words in context.";
+  display: block;
+  max-width: 32ch;
+  margin: 24px auto 0 auto;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+#navigatorBody .nav-search-result {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 10px;
+  padding: 12px 12px 11px 12px;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+#navigatorBody .nav-search-result:hover,
+#navigatorBody .nav-search-result:focus-visible {
+  border-color: var(--border-accent);
+  outline: none;
+  transform: none;
+}
+#navigatorBody .nav-search-result:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+
+#navigatorBody .nav-search-result.is-current {
+  border-color: var(--text-accent);
+  box-shadow: none;
+}
+
+#navigatorBody .nav-search-result-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-accent);
+}
+
+#navigatorBody .nav-search-result-count {
+  flex: 0 0 auto;
+  min-width: 20px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-accent);
+  border: 1px solid var(--border-accent);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+#navigatorBody .nav-search-snippet {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+#navigatorBody .nav-search-snippet + .nav-search-snippet { margin-top: 4px; }
+
+#navigatorBody .nav-search-snippet mark {
+  background: var(--bg-accent-active);
+  color: var(--text-primary);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+/* Custom Page Indicator Input Styling */
+.page-input-custom {
+  background: var(--bg-accent) !important; /* Match button color */
+  border: 1px solid var(--border-accent) !important;
+  border-radius: 10px !important;
+  color: var(--text-primary) !important;
+  width: 45px !important; 
+  text-align: center !important;
+  font-weight: 600 !important;
+  font-family: var(--font-sans) !important;
+  padding: 4px 0 !important;
+  cursor: text !important;
+  pointer-events: auto !important;
+  transition: all 0.3s ease !important;
+  box-sizing: border-box !important;
+  margin-top: -2px !important; /* Better vertical alignment */
+}
+
+.page-input-custom:focus {
+  outline: none !important;
+  background: var(--bg-accent-hover) !important;
+  border-color: var(--text-accent) !important;
+  box-shadow: none !important;
+}
+
+/* Side panels must be scrollable by touch, never zoom the book */
+.nav-pane,
+.nav-pages-list,
+.nav-outline-list,
+.nav-search-results {
+  touch-action: pan-y !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile Adjustments */
+@media (max-width: 768px) {
+  /* A phone sheet is wide enough for two columns, so the tiles grow with it */
+  #navigatorBody .nav-pages {
+    --tile-h: 218px;
+    --tile-cap: 28px;
+    --tile-gap: 20px;
+  }
+}
+
+/* --- Recognise text (OCR) offer inside the search pane ------------------------------------- */
+#navigatorBody .nav-ocr {
+  flex: 0 0 auto;
+  margin: 0 14px 12px 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--border-secondary);
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+}
+#navigatorBody .nav-ocr[hidden] { display: none; }
+#navigatorBody .nav-ocr-text,
+#navigatorBody .nav-ocr-progress {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+#navigatorBody .nav-ocr-progress { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+#navigatorBody .nav-ocr-progress:empty { display: none; }
+#navigatorBody .nav-ocr-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#navigatorBody .nav-ocr-langs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+#navigatorBody .nav-ocr-langbtn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+#navigatorBody .nav-ocr-langbtn:first-child { grid-column: 1 / -1; }
+#navigatorBody .nav-ocr-langbtn:hover { color: var(--text-primary); }
+#navigatorBody .nav-ocr-langbtn[aria-checked="true"] { background: var(--bg-accent); color: var(--text-primary); }
+#navigatorBody .nav-ocr-langbtn:focus-visible { outline: 2px solid var(--text-accent); outline-offset: -2px; }
+#navigatorBody .nav-ocr-langbtn:disabled { cursor: default; opacity: 0.6; }
+#navigatorBody .nav-ocr-hint { margin: -4px 0 0; font-family: var(--font-sans); font-size: 12px; color: var(--text-secondary); }
+#navigatorBody .nav-ocr-run { flex: 0 0 auto; }
